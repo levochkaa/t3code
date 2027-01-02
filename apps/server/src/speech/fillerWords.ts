@@ -12,6 +12,12 @@ const UNIVERSAL_FILLER_WORDS = [
   "mmm",
   "хм",
   "ммм",
+  "ааа",
+  "а-а-а",
+  "а-а-м",
+  "м-м-м",
+  "э-э-м",
+  "э-э-э",
 ] as const;
 
 const LANGUAGE_FILLER_WORDS: Readonly<Record<string, readonly string[]>> = {
