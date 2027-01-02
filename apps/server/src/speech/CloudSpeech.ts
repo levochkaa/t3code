@@ -234,6 +234,8 @@ function elevenLabsAudioBody(audio: File, language: string, options: SpeechTrans
     form.append("keyterms", term);
   }
   form.set("tag_audio_events", "false");
+  // Scribe drops false starts too, so a correction cue for later cleanup needs the verbatim text.
+  form.set("no_verbatim", String(options.speechRemoveFillerWords && !options.speechCorrectionWord));
   form.set("file", audio);
   return HttpClientRequest.bodyFormData(form);
 }
