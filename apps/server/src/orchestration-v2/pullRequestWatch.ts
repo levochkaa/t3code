@@ -283,9 +283,11 @@ export function evaluatePullRequestWatch(
     checksPending =
       checks.some((check) => check.status === "pending") ||
       (checksBaseline && unread && watch.checksPending === true);
-    // The baseline hides failures from before the watch, but CI running at the start can fail
-    // before the first read.
-    toldFailed = newlyFailed.length > 0 && (!checksBaseline || watch.checksPending === true);
+    // The baseline hides failures from before the watch, but CI running or unknown at the start
+    // can fail before the first read.
+    toldFailed =
+      newlyFailed.length > 0 &&
+      (!checksBaseline || watch.checksPending === true || watch.checksUnknown === true);
     if (toldFailed) {
       changes.push({ kind: "checks-failed", failed: newlyFailed });
     }
@@ -783,7 +785,11 @@ export interface PullRequestWatchWake {
 function watchOutcome(outcomes: ReadonlyArray<OrchestrationV2Notification["outcome"]>) {
   if (outcomes.includes("failed")) return "failed";
   if (outcomes.includes("cancelled")) return "cancelled";
-  return outcomes.every((outcome) => outcome === "completed") ? "completed" : "updated";
+  // Comments told along with passed checks do not make the pass an update: a task that waits for
+  // the checks takes its answer from a completed wake only.
+  return outcomes.length > 0 && outcomes.every((outcome) => outcome === "updated")
+    ? "updated"
+    : "completed";
 }
 
 /** One wake for news on several pull requests, with the closing instructions said once. */

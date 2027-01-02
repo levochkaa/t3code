@@ -238,7 +238,7 @@ describe("evaluatePullRequestWatch", () => {
     ]);
   });
 
-  it("reports failures on the first read only when CI was pending at the start", () => {
+  it("reports failures on the first read only when CI was pending or unknown at the start", () => {
     const red = detail({ checks: [check("lint", "failure"), check("test", "pending")] });
     const pending = evaluatePullRequestWatch(
       watch({ awaitingBaseline: "all", checksPending: true }),
@@ -294,6 +294,16 @@ describe("evaluatePullRequestWatch", () => {
     const passed = evaluatePullRequestWatch(unknown.next, green, noRemarks);
     assert.deepEqual(passed.changes, [{ kind: "checks-passed", count: 1, required: false }]);
     assert.deepEqual(evaluatePullRequestWatch(passed.next, green, noRemarks).changes, []);
+    const redUnknown = detail({ checks: [check("lint", "success"), check("gated", "failure")] });
+    const failedUnknown = evaluatePullRequestWatch(unknown.next, redUnknown, noRemarks);
+    assert.deepEqual(failedUnknown.changes, [
+      { kind: "checks-failed", failed: [check("gated", "failure")] },
+      { kind: "checks-finished", passed: 1, failing: [check("gated", "failure")] },
+    ]);
+    assert.deepEqual(
+      evaluatePullRequestWatch(failedUnknown.next, redUnknown, noRemarks).changes,
+      [],
+    );
   });
 
   it("reports a conflict and new remarks on the first read while baselining checks", () => {
@@ -756,7 +766,23 @@ describe("evaluatePullRequestWatch", () => {
       report,
     });
 
-  // regression: #30530 a failure told while other checks ran left the agent waiting for them forever
+  // regression: #71840 a linked task took an earlier reply as its answer
+  it("reports passed checks as completed when comments come with them", () => {
+    const passed = evaluatePullRequestWatch(
+      watch(),
+      detail({ checks: [check("test", "success")] }),
+      noRemarks,
+    );
+    const wake = checkNotice({
+      ...passed,
+      changes: [...passed.changes, { kind: "remarks", remarks: [] }],
+    });
+    assert.equal(wake.notification.summary, "#1: checks passed, new comments");
+    assert.equal(wake.notification.outcome, "completed");
+    const comments = checkNotice({ ...passed, changes: [{ kind: "remarks", remarks: [] }] });
+    assert.equal(comments.notification.outcome, "updated");
+  });
+
   it.each([
     ["failure", "failed", "1 passed, 1 still failing"],
     ["cancelled", "cancelled", "1 passed, 1 cancelled"],
